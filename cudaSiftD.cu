@@ -750,6 +750,26 @@ __device__ void ExtractSiftDescriptor(cudaTextureObject_t texObj, SiftPoint *d_s
 }
 
 
+// RootSIFT (cudaSift.h): one block of 128 threads per point. The SIFT descriptor is divided by its
+// L1 norm (its values are not negative), then each value is replaced by its square root; a
+// descriptor of zeros stays zero.
+__global__ void RootSiftDescriptors(SiftPoint *d_sift)
+{
+  __shared__ float sums[128];
+  float *desc = d_sift[blockIdx.x].data;
+  const int tx = threadIdx.x;
+  const float v = desc[tx];
+  sums[tx] = fabsf(v);
+  __syncthreads();
+  for (int s=64;s>0;s/=2) {
+    if (tx<s)
+      sums[tx] += sums[tx+s];
+    __syncthreads();
+  }
+  const float l1 = sums[0];
+  desc[tx] = (l1>0.0f ? sqrtf(fabsf(v)/l1) : 0.0f);
+}
+
 __global__ void RescalePositions(SiftPoint *d_sift, int numPts, float scale)
 {
   int num = blockIdx.x*blockDim.x + threadIdx.x;

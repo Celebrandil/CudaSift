@@ -1092,6 +1092,11 @@ double FindHomography(SiftData &data, float *homography, int *numMatches, int nu
 
 double MatchSiftData(SiftData &data1, SiftData &data2)
 {
+  if (data1.layout!=data2.layout || data1.normalization!=data2.normalization) {
+    fprintf(stderr, "MatchSiftData: the two sets have descriptors of different kinds (layout %d and %d, normalization %d and %d): not matched\n",
+            (int)data1.layout, (int)data2.layout, (int)data1.normalization, (int)data2.normalization);
+    return 0.0;
+  }
   TimerGPU timer(0);
   int numPts1 = data1.numPts;
   int numPts2 = data2.numPts;
