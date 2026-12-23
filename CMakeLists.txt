@@ -86,6 +86,7 @@ if(BUILD_TESTS)
     tests/test_extract.cpp
     tests/test_match.cpp
     tests/test_homography.cpp
+    tests/test_rootsift.cpp
     PROPERTIES LANGUAGE CUDA
   )
   add_executable(benchmark tests/benchmark.cpp)
@@ -99,6 +100,9 @@ if(BUILD_TESTS)
 
   add_executable(test_homography tests/test_homography.cpp)
   target_link_libraries(test_homography PRIVATE cudasift_lib)
+
+  add_executable(test_rootsift tests/test_rootsift.cpp)
+  target_link_libraries(test_rootsift PRIVATE cudasift_lib)
 endif()
 
 # ---- Install ----

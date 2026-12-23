@@ -71,8 +71,10 @@ void FreeSiftTempMemory(float *memoryTmp)
     safeCall(cudaFree(memoryTmp));
 }
 
-void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, bool scaleUp, float *tempMemory) 
+void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, bool scaleUp, float *tempMemory, bool rootSift) 
 {
+  siftData.layout = SiftDescriptorLayout::CudaSift;
+  siftData.normalization = (rootSift ? SiftNormalization::RootSift : SiftNormalization::Sift);
   TimerGPU timer(0);
   unsigned int *d_PointCounterAddr;
   safeCall(cudaGetSymbolAddress((void**)&d_PointCounterAddr, d_PointCounter));
@@ -133,6 +135,8 @@ void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double init
     printf("SIFT extraction time =        %.2f ms\n", timer1.read());
   } 
   
+  if (rootSift)
+    RootSiftDescriptors(siftData);
   if (!tempMemory)
     safeCall(cudaFree(memoryTmp));
 #ifdef MANAGEDMEM
@@ -237,6 +241,8 @@ void InitSiftData(SiftData &data, int num, bool host, bool dev)
 {
   data.numPts = 0;
   data.maxPts = num;
+  data.layout = SiftDescriptorLayout::CudaSift;
+  data.normalization = SiftNormalization::Sift;
   int sz = sizeof(SiftPoint)*num;
 #ifdef MANAGEDMEM
   safeCall(cudaMallocManaged((void **)&data.m_data, sz));
@@ -403,6 +409,20 @@ double RescalePositions(SiftData &siftData, float scale)
   RescalePositions<<<blocks, threads>>>(siftData.d_data, siftData.numPts, scale);
   checkMsg("RescapePositions() execution failed\n");
   return 0.0; 
+}
+
+double RootSiftDescriptors(SiftData &siftData)
+{
+  if (!siftData.numPts)
+    return 0.0;
+#ifdef MANAGEDMEM
+  SiftPoint *sift = siftData.m_data;
+#else
+  SiftPoint *sift = siftData.d_data;
+#endif
+  RootSiftDescriptors<<<siftData.numPts, 128>>>(sift);
+  checkMsg("RootSiftDescriptors() execution failed\n");
+  return 0.0;
 }
 
 double LowPass(CudaImage &res, CudaImage &src, float scale)
